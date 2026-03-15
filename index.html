@@ -10,7 +10,6 @@
 </head>
 <body>
     <div class="game-container">
-        <!-- HEADER -->
         <header>
             <div class="header-top">
                 <h1>⚙️ LLM LABS</h1>
@@ -28,25 +27,19 @@
                 </div>
             </div>
 
-            <!-- TIMELINE BAR -->
             <div class="timeline-bar">
                 <div class="timeline-date">
                     <span class="date-icon">📅</span>
                     <span id="current-date" class="date-text">January 2015 — Week 1</span>
                 </div>
                 <div class="timeline-controls">
-                    <button id="btn-next-week" class="timeline-btn" title="Advance one week (+1 week passive income)">
-                        ⏩ Next Week
-                    </button>
-                    <button id="btn-next-month" class="timeline-btn timeline-btn-accent" title="Skip to next month (+4 weeks passive income)">
-                        ⏭️ Next Month
-                    </button>
+                    <button id="btn-next-week" class="timeline-btn">⏩ Next Week</button>
+                    <button id="btn-next-month" class="timeline-btn timeline-btn-accent">⏭️ Next Month</button>
                 </div>
             </div>
         </header>
 
         <main>
-            <!-- MODEL CONFIGURATION -->
             <section class="panel config-panel">
                 <h2>1. Architecture Config</h2>
                 <div class="config-grid">
@@ -55,40 +48,55 @@
                         <input type="text" id="model-name" value="ChatGiga-1" placeholder="Enter model name...">
                     </div>
                     <div class="input-group">
-                        <label>Parameter Size:</label>
-                        <select id="model-params">
-                            <option value="1000000">1 Million (1M)</option>
-                            <option value="1000000000">1 Billion (1B)</option>
-                            <option value="7000000000" selected>7 Billion (7B)</option>
-                            <option value="13000000000">13 Billion (13B)</option>
-                            <option value="70000000000">70 Billion (70B)</option>
-                        </select>
+                        <label>Parameter Size (1M - 1000T):</label>
+                        <input type="number" id="model-params" min="1000000" max="1000000000000000" step="1000000" value="7000000000">
+                        <small id="params-readable" class="field-note">7.00B</small>
                     </div>
                 </div>
                 <div class="status-text">
                     Optimal Training Tokens (Chinchilla): <strong id="optimal-target" class="highlight">140B</strong>
                     &nbsp;|&nbsp; Estimated Compute Cost: <strong id="estimated-cost" class="highlight">—</strong>
                 </div>
+                <div id="token-cap-note" class="status-text">Token allocation is within the Chinchilla target (20x parameters).</div>
             </section>
 
-            <!-- DATASET ALLOCATION -->
             <section class="panel data-panel">
                 <h2>2. Training Data <span class="subtitle">(Billions of Tokens)</span></h2>
-                <div id="dataset-grid" class="dataset-grid">
-                    <!-- JS will dynamically inject the 20 datasets here -->
-                </div>
+                <div id="dataset-grid" class="dataset-grid"></div>
                 <div class="totals-bar">
                     Total Tokens Allocated: <span id="total-allocated">0</span>B
                 </div>
             </section>
 
-            <!-- ACTION BUTTON -->
+            <section class="panel datacentre-panel">
+                <h2>🧠 DATACENTRE</h2>
+                <div class="dc-top-grid">
+                    <div>
+                        <div class="status-text">Current GPU: <strong id="current-gpu-spec" class="highlight">—</strong></div>
+                        <div class="status-text">Server Compute: <strong id="server-spec" class="highlight">—</strong></div>
+                        <div class="status-text">Total Servers: <strong id="total-server-count" class="highlight">0</strong> | Unassigned: <strong id="unassigned-server-count" class="highlight">0</strong></div>
+                        <div class="status-text">Training Cluster: <strong id="training-cluster-tflops" class="highlight">0</strong> TFLOPs</div>
+                    </div>
+                    <div class="dc-actions">
+                        <div class="inline-form">
+                            <input id="buy-server-count" type="number" min="1" placeholder="Servers to buy">
+                            <button id="buy-servers-btn" class="timeline-btn">Buy Server(s) @ $15,000</button>
+                        </div>
+                        <div class="inline-form">
+                            <input id="dc-name" type="text" placeholder="Datacentre name">
+                            <input id="dc-servers" type="number" min="1" placeholder="Servers in this DC">
+                            <button id="create-dc-btn" class="timeline-btn timeline-btn-accent">Create Datacentre</button>
+                        </div>
+                        <div id="dc-status" class="status-text">Create datacentres and split servers by workload.</div>
+                    </div>
+                </div>
+                <div id="dc-list" class="dc-list"></div>
+            </section>
+
             <button id="train-btn" class="train-btn">🚀 TRAIN MODEL 🚀</button>
 
-            <!-- BENCHMARK RESULTS -->
             <section class="panel results-panel" id="results-panel" style="display: none;">
                 <h2>3. Benchmark Results</h2>
-                
                 <div class="training-stats">
                     <div class="stat-box">
                         <span class="stat-label">Efficiency</span>
@@ -99,31 +107,58 @@
                         <span id="res-cost" class="stat-value">0</span>
                     </div>
                     <div class="stat-box">
+                        <span class="stat-label">Training Time</span>
+                        <span id="res-training-time" class="stat-value">—</span>
+                    </div>
+                    <div class="stat-box">
                         <span class="stat-label">Trained On</span>
                         <span id="res-date" class="stat-value">—</span>
                     </div>
                 </div>
 
                 <h3>Capability Scores (0-100)</h3>
-                <div id="capabilities-bars" class="capabilities-container">
-                    <!-- JS will inject progress bars here -->
+                <div id="capabilities-bars" class="capabilities-container"></div>
+            </section>
+
+            <section class="panel market-panel">
+                <h2>📈 MARKET</h2>
+                <div class="market-input-grid">
+                    <label>Avg Requests/User/Day <input id="avg-requests" type="number" min="0" value="6"></label>
+                    <label>Input Tokens/Req <input id="input-tokens" type="number" min="1" value="400"></label>
+                    <label>Output Tokens/Req <input id="output-tokens" type="number" min="1" value="200"></label>
+                </div>
+                <h3>Plan Controls (share %, price $/month, req/day limit)</h3>
+                <div class="plans-grid">
+                    <div class="plan-card"><strong>FREE</strong><input id="free-share" type="number" value="60"><input id="free-price" type="number" value="0"><input id="free-limit" type="number" value="4"></div>
+                    <div class="plan-card"><strong>PLUS</strong><input id="plus-share" type="number" value="25"><input id="plus-price" type="number" value="20"><input id="plus-limit" type="number" value="15"></div>
+                    <div class="plan-card"><strong>PRO</strong><input id="pro-share" type="number" value="12"><input id="pro-price" type="number" value="80"><input id="pro-limit" type="number" value="60"></div>
+                    <div class="plan-card"><strong>ULTRA</strong><input id="ultra-share" type="number" value="3"><input id="ultra-price" type="number" value="200"><input id="ultra-limit" type="number" value="150"></div>
+                </div>
+                <div class="market-stats-grid">
+                    <div class="stat-box"><span class="stat-label">Potential Daily Users</span><span id="market-potential-users" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Daily Requests</span><span id="market-daily-requests" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Daily Tokens</span><span id="market-daily-tokens" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Required Tokens/sec</span><span id="market-required-tps" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Cluster Tokens/sec</span><span id="market-cluster-tps" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">GPU Throughput</span><span id="market-gpu-throughput" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Inference Load</span><span id="market-load" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Daily Inference Cost</span><span id="market-daily-cost" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Monthly Revenue</span><span id="market-monthly-revenue" class="stat-value">—</span></div>
+                    <div class="stat-box"><span class="stat-label">Daily Profit</span><span id="market-daily-profit" class="stat-value">—</span></div>
                 </div>
             </section>
 
-            <!-- TRAINED MODELS LOG -->
             <section class="panel models-panel" id="models-panel" style="display: none;">
                 <h2>📋 Trained Models</h2>
-                <div id="models-log" class="models-log">
-                    <!-- JS will inject past models here -->
-                </div>
+                <div id="models-log" class="models-log"></div>
             </section>
         </main>
     </div>
 
-    <!-- Scripts (load order matters!) -->
     <script src="model.js"></script>
     <script src="compute.js"></script>
     <script src="timeline.js"></script>
+    <script src="market.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

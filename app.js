@@ -3,47 +3,30 @@
 // ==========================================
 
 document.addEventListener("DOMContentLoaded", () => {
-
-    // ---- REFERENCES ----
     const datasetGrid = document.getElementById("dataset-grid");
-    const paramsDropdown = document.getElementById("model-params");
+    const paramsInput = document.getElementById("model-params");
+    const paramsDisplay = document.getElementById("params-readable");
     const optimalTargetDisplay = document.getElementById("optimal-target");
     const estimatedCostDisplay = document.getElementById("estimated-cost");
     const totalAllocatedDisplay = document.getElementById("total-allocated");
     const currentDateDisplay = document.getElementById("current-date");
+    const tokenCapNote = document.getElementById("token-cap-note");
     const datasetInputs = {};
 
-    // ---- TRAINED MODELS HISTORY ----
     const trainedModels = [];
 
-    // ==========================================
-    // 1. TIMELINE CONTROLS
-    // ==========================================
-    document.getElementById("btn-next-week").addEventListener("click", () => {
-        gameTimeline.advanceWeek();
-    });
+    document.getElementById("btn-next-week").addEventListener("click", () => gameTimeline.advanceWeek());
+    document.getElementById("btn-next-month").addEventListener("click", () => gameTimeline.advanceMonth());
 
-    document.getElementById("btn-next-month").addEventListener("click", () => {
-        gameTimeline.advanceMonth();
-    });
-
-    // Listen for any time advancement
     document.addEventListener("timeAdvance", (e) => {
         currentDateDisplay.textContent = e.detail.dateString;
-        // Give passive resources each week
         const weeksAdvanced = e.detail.type === "month" ? 4 : 1;
-        for (let i = 0; i < weeksAdvanced; i++) {
-            gameResources.weeklyTick();
-        }
-        // Animate the date change
+        for (let i = 0; i < weeksAdvanced; i++) gameResources.weeklyTick();
         currentDateDisplay.classList.add("date-flash");
         setTimeout(() => currentDateDisplay.classList.remove("date-flash"), 600);
     });
 
-    // ==========================================
-    // 2. DYNAMICALLY GENERATE DATASET INPUTS
-    // ==========================================
-    for (let dataName in DATASETS) {
+    for (const dataName in DATASETS) {
         const div = document.createElement("div");
         div.className = "dataset-item";
 
@@ -53,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const input = document.createElement("input");
         input.type = "number";
         input.min = "0";
+        input.step = "0.001";
         input.value = "0";
         input.addEventListener("input", updateTotals);
 
@@ -63,33 +47,41 @@ document.addEventListener("DOMContentLoaded", () => {
         datasetInputs[dataName] = input;
     }
 
-    // ==========================================
-    // 3. UPDATE TOTALS & COST PREVIEW
-    // ==========================================
-    function updateTotals() {
-        let total = 0;
-        for (let key in datasetInputs) {
-            total += Number(datasetInputs[key].value);
-        }
-        totalAllocatedDisplay.textContent = total;
-
-        // Live cost preview
-        const params = Number(paramsDropdown.value);
-        const totalTokens = total * 1_000_000_000;
-        const cost = params * totalTokens;
-        estimatedCostDisplay.textContent = cost > 0 ? formatBillions(cost) + " units" : "—";
+    function getValidatedParams() {
+        const min = 1_000_000;
+        const max = 1_000_000_000_000_000;
+        let params = Math.floor(Number(paramsInput.value));
+        if (!Number.isFinite(params)) params = 7_000_000_000;
+        params = Math.max(min, Math.min(max, params));
+        paramsInput.value = String(params);
+        paramsDisplay.textContent = formatBillions(params);
+        return params;
     }
 
-    paramsDropdown.addEventListener("change", () => {
-        let params = Number(paramsDropdown.value);
-        let optimalRaw = params * 20;
-        optimalTargetDisplay.textContent = formatBillions(optimalRaw);
-        updateTotals(); // Recalculate cost preview
-    });
+    function updateTotals() {
+        let totalBillions = 0;
+        for (const key in datasetInputs) totalBillions += Number(datasetInputs[key].value);
 
-    // ==========================================
-    // 4. TRAIN MODEL LOGIC
-    // ==========================================
+        const params = getValidatedParams();
+        const totalTokens = totalBillions * 1_000_000_000;
+        const optimalRaw = params * 20;
+        const cost = params * totalTokens;
+
+        totalAllocatedDisplay.textContent = totalBillions.toFixed(3).replace(/\.0+$/, "");
+        optimalTargetDisplay.textContent = formatBillions(optimalRaw);
+        estimatedCostDisplay.textContent = cost > 0 ? `${formatBillions(cost)} units` : "—";
+
+        if (totalTokens > optimalRaw) {
+            tokenCapNote.textContent = `⚠️ Token cap exceeded. Max allowed for this model: ${formatBillions(optimalRaw)}.`;
+            tokenCapNote.classList.add("warning-text");
+        } else {
+            tokenCapNote.textContent = "Token allocation is within the Chinchilla target (20x parameters).";
+            tokenCapNote.classList.remove("warning-text");
+        }
+    }
+
+    paramsInput.addEventListener("input", updateTotals);
+
     document.getElementById("train-btn").addEventListener("click", () => {
         const modelName = document.getElementById("model-name").value.trim();
         if (!modelName) {
@@ -97,64 +89,67 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const parameters = Number(paramsDropdown.value);
+        const parameters = getValidatedParams();
+        const newModel = new LLMModel(modelName, parameters);
 
-        // Create model
-        let newModel = new LLMModel(modelName, parameters);
-
-        // Add allocated data
-        for (let dataName in datasetInputs) {
-            let billionsAllocated = Number(datasetInputs[dataName].value);
-            if (billionsAllocated > 0) {
-                newModel.addTrainingData(dataName, billionsAllocated * 1_000_000_000);
-            }
+        for (const dataName in datasetInputs) {
+            const billionsAllocated = Number(datasetInputs[dataName].value);
+            if (billionsAllocated > 0) newModel.addTrainingData(dataName, billionsAllocated * 1_000_000_000);
         }
 
-        // Validation
         if (newModel.getTotalTokens() === 0) {
             alert("Your model needs training data! Allocate tokens to at least one dataset.");
             return;
         }
 
-        // Check if player can afford compute
+        if (newModel.getTotalTokens() > newModel.getOptimalTokens()) {
+            alert(`Too many tokens allocated. This model supports up to ${formatBillions(newModel.getOptimalTokens())} tokens.`);
+            return;
+        }
+
         const computeCost = newModel.getComputeCost();
-        const scaledCost = Math.floor(computeCost / 1e12); // Scale cost down for gameplay
+        const scaledCost = Math.floor(computeCost / 1e12);
         if (!gameResources.canAffordCompute(scaledCost)) {
             alert(`Not enough compute! Need ${formatResourceNumber(scaledCost)} but you only have ${formatResourceNumber(gameResources.getCompute())}.`);
             return;
         }
 
-        // Deduct resources
         gameResources.spendCompute(scaledCost);
 
-        // Generate results
         const report = newModel.generateReport();
         report.trainedDate = gameTimeline.getDateString();
-        displayResults(report);
 
-        // Save to model history
+        const clusterTflops = computeManager.getTrainingClusterTflops(gameTimeline.year);
+        report.trainingClusterTflops = clusterTflops;
+        report.trainingTimeSeconds = clusterTflops > 0 ? report.computeCost / (clusterTflops * 1e12) : null;
+
+        displayResults(report);
         trainedModels.push(report);
         updateModelsLog();
+
+        document.dispatchEvent(new CustomEvent("modelTrained", { detail: report }));
     });
 
-    // ==========================================
-    // 5. DISPLAY RESULTS
-    // ==========================================
     function displayResults(report) {
         document.getElementById("results-panel").style.display = "block";
 
-        document.getElementById("res-efficiency").textContent = (report.efficiency * 100).toFixed(0) + "%";
-        document.getElementById("res-cost").textContent = formatBillions(report.computeCost) + " Units";
+        document.getElementById("res-efficiency").textContent = `${(report.efficiency * 100).toFixed(0)}%`;
+        document.getElementById("res-cost").textContent = `${formatBillions(report.computeCost)} Units`;
         document.getElementById("res-date").textContent = report.trainedDate || "—";
+
+        const trainingTimeEl = document.getElementById("res-training-time");
+        if (trainingTimeEl) {
+            trainingTimeEl.textContent = report.trainingTimeSeconds === null
+                ? "No training servers assigned"
+                : `${formatDuration(report.trainingTimeSeconds)} (${report.trainingTimeSeconds.toFixed(2)}s)`;
+        }
 
         const barsContainer = document.getElementById("capabilities-bars");
         barsContainer.innerHTML = "";
 
-        for (let cap in report.capabilities) {
-            let score = report.capabilities[cap];
-            let barColor = score >= 70 ? "var(--accent-green)" :
-                           score >= 40 ? "var(--accent-blue)" :
-                           "var(--accent-purple)";
+        for (const cap in report.capabilities) {
+            const score = report.capabilities[cap];
+            const barColor = score >= 70 ? "var(--accent-green)" : score >= 40 ? "var(--accent-blue)" : "var(--accent-purple)";
 
             const row = document.createElement("div");
             row.className = "cap-row";
@@ -166,22 +161,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
             `;
             barsContainer.appendChild(row);
-
-            // Animate bar fill
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    row.querySelector(".cap-bar-fill").style.width = score + "%";
-                });
-            });
+            requestAnimationFrame(() => requestAnimationFrame(() => { row.querySelector(".cap-bar-fill").style.width = `${score}%`; }));
         }
 
-        // Smooth scroll to results
         document.getElementById("results-panel").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    // ==========================================
-    // 6. TRAINED MODELS LOG
-    // ==========================================
     function updateModelsLog() {
         const panel = document.getElementById("models-panel");
         const log = document.getElementById("models-log");
@@ -189,15 +174,13 @@ document.addEventListener("DOMContentLoaded", () => {
             panel.style.display = "none";
             return;
         }
+
         panel.style.display = "block";
         log.innerHTML = "";
 
-        // Show newest first
-        [...trainedModels].reverse().forEach((m, i) => {
+        [...trainedModels].reverse().forEach((m) => {
             const card = document.createElement("div");
             card.className = "model-card";
-
-            // Average capability score
             const caps = Object.values(m.capabilities);
             const avgScore = (caps.reduce((a, b) => a + b, 0) / caps.length).toFixed(1);
 
@@ -216,11 +199,19 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // ==========================================
-    // INIT
-    // ==========================================
+    function formatDuration(seconds) {
+        const days = Math.floor(seconds / 86400);
+        const hours = Math.floor((seconds % 86400) / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        if (days > 0) return `${days}d ${hours}h ${mins}m`;
+        if (hours > 0) return `${hours}h ${mins}m`;
+        if (mins > 0) return `${mins}m`;
+        return `${Math.round(seconds)}s`;
+    }
+
     currentDateDisplay.textContent = gameTimeline.getDateString();
     gameResources.updateUI();
+    computeManager.initUI();
+    if (window.marketSimulation) window.marketSimulation.initUI();
     updateTotals();
-    paramsDropdown.dispatchEvent(new Event("change"));
 });
