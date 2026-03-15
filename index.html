@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Simulator Tycoon</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="main.css">
+</head>
+<body>
+    <div class="game-container">
+        <!-- HEADER -->
+        <header>
+            <div class="header-top">
+                <h1>⚙️ LLM LABS</h1>
+                <div class="resources">
+                    <div class="resource-box" title="Available Compute Units">
+                        <span class="resource-icon">🖥️</span>
+                        <span class="resource-label">Compute</span>
+                        <span id="res-compute" class="resource-value">1,000,000</span>
+                    </div>
+                    <div class="resource-box" title="Available Funds">
+                        <span class="resource-icon">💰</span>
+                        <span class="resource-label">Funds</span>
+                        $<span id="res-funds" class="resource-value">50,000</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TIMELINE BAR -->
+            <div class="timeline-bar">
+                <div class="timeline-date">
+                    <span class="date-icon">📅</span>
+                    <span id="current-date" class="date-text">January 2015 — Week 1</span>
+                </div>
+                <div class="timeline-controls">
+                    <button id="btn-next-week" class="timeline-btn" title="Advance one week (+1 week passive income)">
+                        ⏩ Next Week
+                    </button>
+                    <button id="btn-next-month" class="timeline-btn timeline-btn-accent" title="Skip to next month (+4 weeks passive income)">
+                        ⏭️ Next Month
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <!-- MODEL CONFIGURATION -->
+            <section class="panel config-panel">
+                <h2>1. Architecture Config</h2>
+                <div class="config-grid">
+                    <div class="input-group">
+                        <label>Model Name:</label>
+                        <input type="text" id="model-name" value="ChatGiga-1" placeholder="Enter model name...">
+                    </div>
+                    <div class="input-group">
+                        <label>Parameter Size:</label>
+                        <select id="model-params">
+                            <option value="1000000">1 Million (1M)</option>
+                            <option value="1000000000">1 Billion (1B)</option>
+                            <option value="7000000000" selected>7 Billion (7B)</option>
+                            <option value="13000000000">13 Billion (13B)</option>
+                            <option value="70000000000">70 Billion (70B)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="status-text">
+                    Optimal Training Tokens (Chinchilla): <strong id="optimal-target" class="highlight">140B</strong>
+                    &nbsp;|&nbsp; Estimated Compute Cost: <strong id="estimated-cost" class="highlight">—</strong>
+                </div>
+            </section>
+
+            <!-- DATASET ALLOCATION -->
+            <section class="panel data-panel">
+                <h2>2. Training Data <span class="subtitle">(Billions of Tokens)</span></h2>
+                <div id="dataset-grid" class="dataset-grid">
+                    <!-- JS will dynamically inject the 20 datasets here -->
+                </div>
+                <div class="totals-bar">
+                    Total Tokens Allocated: <span id="total-allocated">0</span>B
+                </div>
+            </section>
+
+            <!-- ACTION BUTTON -->
+            <button id="train-btn" class="train-btn">🚀 TRAIN MODEL 🚀</button>
+
+            <!-- BENCHMARK RESULTS -->
+            <section class="panel results-panel" id="results-panel" style="display: none;">
+                <h2>3. Benchmark Results</h2>
+                
+                <div class="training-stats">
+                    <div class="stat-box">
+                        <span class="stat-label">Efficiency</span>
+                        <span id="res-efficiency" class="stat-value">0%</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Compute Used</span>
+                        <span id="res-cost" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Trained On</span>
+                        <span id="res-date" class="stat-value">—</span>
+                    </div>
+                </div>
+
+                <h3>Capability Scores (0-100)</h3>
+                <div id="capabilities-bars" class="capabilities-container">
+                    <!-- JS will inject progress bars here -->
+                </div>
+            </section>
+
+            <!-- TRAINED MODELS LOG -->
+            <section class="panel models-panel" id="models-panel" style="display: none;">
+                <h2>📋 Trained Models</h2>
+                <div id="models-log" class="models-log">
+                    <!-- JS will inject past models here -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Scripts (load order matters!) -->
+    <script src="model.js"></script>
+    <script src="compute.js"></script>
+    <script src="timeline.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
